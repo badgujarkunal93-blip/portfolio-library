@@ -1,0 +1,25 @@
+name: Discover public projects
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const {owner,repo}=context.repo
+            const key={owner,repo,issue_number:1}
+            const repos=await github.paginate(github.rest.repos.listForUser,{username:owner,per_page:100})
+            const {data:issue}=await github.rest.issues.get(key)
+            const known=new Set([owner,repo,'Digital-Portfolio','SML-Code-Optimiser','ARQuest','Ascend','EduCore','Saras-AI','PathForge-AI','Locentra','pivotvault-forked',...issue.body.split('\n').map(l=>l.trim().split(' ').pop())].map(x=>x.toLowerCase()))
+            const fresh=repos.filter(r=>!r.private&&!known.has(r.name.toLowerCase()))
+            if(fresh.length){
+              await github.rest.issues.update({...key,body:issue.body.trimEnd()+'\n'+fresh.map(r=>'- [ ] '+r.name).join('\n')})
+              await github.rest.issues.createComment({...key,body:'@'+owner+' Would you like to feature '+fresh.map(r=>r.name).join(', ')+'? Check the boxes above to approve.'})
+            }
